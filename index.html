@@ -662,7 +662,7 @@ function openDetail(id){
     <div class="trow" id="titleRow"><h1 class="dtitle" style="margin:0">${esc(r.title)}</h1><button class="pen" data-edit="title" aria-label="Edit recipe name" style="margin-top:6px">${PEN}</button></div>
     ${r.thumb?`<img class="hero" src="${esc(r.thumb)}" alt="">`:''}
     <div class="hint" style="margin:0 0 14px">${r.servings} serving${r.servings>1?'s':''}${r.time?' · '+esc(r.time):''}</div>
-    <div class="row wrap" style="margin:0 0 14px">${saved?'<span class="tag" style="--bd:#B8D2B0;background:#DDEBD7">✓ In your cookbook</span>':'<button class="btn primary" id="saveToBook" style="flex:1 1 100%;font-size:19px;padding:11px 16px">💾 Save to My Cookbook</button>'}<button class="btn sage sm" id="share">📤 Share Recipe</button></div>
+    <div class="row wrap" style="margin:0 0 14px">${saved?'<span class="tag" style="--bd:#B8D2B0;background:#DDEBD7">✓ In your cookbook</span>':'<button class="btn primary" id="saveToBook" style="flex:1 1 100%;font-size:19px;padding:11px 16px">💾 Save to My Cookbook</button>'}<button class="btn sage sm" id="share">📤 Share Recipe</button><button class="btn sm" id="copyTxt" style="background:var(--butter)">📱 Copy for Text</button></div>
     ${r.ungraded?ungradedCard(r):`<div class="card${saved?' tap':''}"${saved?' data-regrade':''}><p class="lbl">Macro rating${saved?' <span class="rg">· tap score to regrade ↻</span>':''}</p>
       <div class="rate">${ring(a.score,g.ring)}<div><span class="gbig" style="color:${g.fg}">${a.grade}</span><p>${esc(a.ex)}</p></div></div>
       <details style="margin-top:12px"><summary style="cursor:pointer;font-size:13.5px;color:var(--muted)">How it was scored</summary>
@@ -1023,6 +1023,7 @@ function detailClicks(e){
   const sm=c('[data-setmeal]');if(sm)return updateRecipe(cook.id,{meal:sm.dataset.setmeal});
   if(c('#titleSave'))return saveTitle();
   if(c('#editCancel'))return refreshDetail();
+  if(c('#copyTxt'))return copyForText(cook.id);
   if(c('#share'))return openShare(cook.id);
   if(c('#saveToBook'))return saveCurrent();
   const li=c('[data-step]');if(li){li.classList.toggle('done');return saveStruck()}
@@ -1674,6 +1675,29 @@ async function askChef(text){
 }
 $('#detail').addEventListener('keydown',e=>{if(e.target.id==='chatIn'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();askChef(e.target.value)}});
 
+
+function recipeText(r){
+  const clean=t=>String(t).replace(/[*#_`]/g,'').replace(/^\s*(?:[-•]\s+|\d+[.)]\s+)/,'').trim();
+  const L=[r.title+(r.servings&&!r.svEst?' (Serves '+r.servings+')':''),'','INGREDIENTS:'];
+  r.ingredients.map(clean).filter(Boolean).forEach(x=>L.push('• '+x));
+  L.push('','STEPS:');
+  r.instructions.map(clean).filter(Boolean).forEach((x,i)=>L.push((i+1)+'. '+x));
+  return L.join('\n');
+}
+async function copyForText(id){
+  const r=findRecipe(id);if(!r)return;
+  const txt=recipeText(r);let done=false;
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);done=true}}catch(e){}
+  if(!done){
+    const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,txt.length);
+    try{done=document.execCommand('copy')}catch(e){}
+    ta.remove();
+  }
+  if(done){toast('Copied for text message!');const b=$('#copyTxt');if(b){const o=b.textContent;b.textContent='✓ Copied!';setTimeout(()=>{b.textContent=o},1800)}}
+  else toast('Couldn’t copy — long-press to select instead');
+}
 /* =====================  PWA (hosted manifest.json + sw.js)  ===================== */
 function drawIcon(size){
   const c=document.createElement('canvas');c.width=c.height=size;
